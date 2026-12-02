@@ -5,7 +5,9 @@ import {
   List,
   Toast,
   confirmAlert,
+  getSelectedText,
   showToast,
+  useNavigation,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { request } from "./api";
@@ -16,10 +18,12 @@ type Note = {
   description?: string;
   project_id?: string;
   labels?: string[];
+  deleted_at?: string | null;
 };
 type Project = { id: string; name: string };
 
-function CreateNote(props: { onCreated: () => void }) {
+function CreateNote() {
+  const { pop } = useNavigation();
   const [projects, setProjects] = useState<Project[]>([]);
   useEffect(() => {
     void request<{ projects: Project[] }>("/projects").then((r) =>
@@ -41,7 +45,7 @@ function CreateNote(props: { onCreated: () => void }) {
         }),
       });
       await showToast({ style: Toast.Style.Success, title: "Note Created" });
-      props.onCreated();
+      pop();
     } catch (e) {
       await showToast({
         style: Toast.Style.Failure,
@@ -73,12 +77,11 @@ function CreateNote(props: { onCreated: () => void }) {
 export default function Notes() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
   async function refresh() {
     setLoading(true);
     try {
       const r = await request<{ notes: Note[] }>("/notes");
-      setNotes(r.notes.filter((n) => !n.id.startsWith("deleted")));
+      setNotes(r.notes.filter((n) => !n.deleted_at));
     } catch (e) {
       await showToast({
         style: Toast.Style.Failure,
@@ -92,22 +95,17 @@ export default function Notes() {
   useEffect(() => {
     void refresh();
   }, []);
-  if (creating)
-    return (
-      <CreateNote
-        onCreated={() => {
-          setCreating(false);
-          void refresh();
-        }}
-      />
-    );
   return (
     <List isLoading={loading} searchBarPlaceholder="Search Notes">
       <List.EmptyView
         title="No Notes"
         actions={
           <ActionPanel>
-            <Action title="Create Note" onAction={() => setCreating(true)} />
+            <Action.Push
+              title="Create Note"
+              target={<CreateNote />}
+              onPop={() => void refresh()}
+            />
           </ActionPanel>
         }
       />
@@ -122,18 +120,33 @@ export default function Notes() {
                 <Action
                   title="Append to Note"
                   onAction={async () => {
-                    const text = await import("@raycast/api").then((m) =>
-                      m.getSelectedText(),
-                    );
-                    if (text)
+                    try {
+                      const text = await getSelectedText();
+                      if (!text.trim()) {
+                        await showToast({
+                          style: Toast.Style.Failure,
+                          title: "No Text Selected",
+                          message:
+                            "Select text in another app, then try again.",
+                        });
+                        return;
+                      }
                       await request(
                         `/notes/${encodeURIComponent(n.id)}/append`,
                         { method: "POST", body: JSON.stringify({ text }) },
                       );
-                    await showToast({
-                      style: Toast.Style.Success,
-                      title: "Content Appended",
-                    });
+                      await showToast({
+                        style: Toast.Style.Success,
+                        title: "Content Appended",
+                        message: n.title,
+                      });
+                    } catch (e) {
+                      await showToast({
+                        style: Toast.Style.Failure,
+                        title: "Could Not Append to Note",
+                        message: String(e),
+                      });
+                    }
                   }}
                 />
                 <Action
@@ -164,7 +177,11 @@ export default function Notes() {
         title="Create Note"
         actions={
           <ActionPanel>
-            <Action title="Create Note" onAction={() => setCreating(true)} />
+            <Action.Push
+              title="Create Note"
+              target={<CreateNote />}
+              onPop={() => void refresh()}
+            />
           </ActionPanel>
         }
       />

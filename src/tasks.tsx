@@ -1,17 +1,22 @@
 import {
   Action,
   ActionPanel,
+  Alert,
+  Detail,
   Form,
+  Icon,
   List,
   Toast,
   confirmAlert,
   showToast,
+  useNavigation,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { request, type Task } from "./api";
 
 type Project = { id: string; name: string };
-function EditTask({ task, onSaved }: { task: Task; onSaved: () => void }) {
+function EditTask({ task }: { task: Task }) {
+  const { pop } = useNavigation();
   const [projects, setProjects] = useState<Project[]>([]);
   useEffect(() => {
     void request<{ projects: Project[] }>("/projects").then((r) =>
@@ -37,7 +42,7 @@ function EditTask({ task, onSaved }: { task: Task; onSaved: () => void }) {
         }),
       });
       await showToast({ style: Toast.Style.Success, title: "Task Updated" });
-      onSaved();
+      pop();
     } catch (e) {
       await showToast({
         style: Toast.Style.Failure,
@@ -102,10 +107,80 @@ function formatDue(value: unknown): string | undefined {
   }
   return undefined;
 }
+
+function formatEstimate(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return hours
+    ? `${hours}h${remainder ? ` ${remainder}m` : ""}`
+    : `${remainder}m`;
+}
+
+function TaskDetail({
+  task,
+  onComplete,
+  onDelete,
+  onRefresh,
+}: {
+  task: Task;
+  onComplete: (task: Task) => Promise<boolean>;
+  onDelete: (task: Task) => Promise<boolean>;
+  onRefresh: () => Promise<void>;
+}) {
+  const { pop } = useNavigation();
+  const due = formatDue(task.due);
+  const markdown = `# ${task.title}\n\n${task.description?.trim() || "_No notes for this task._"}`;
+
+  return (
+    <Detail
+      markdown={markdown}
+      metadata={
+        <Detail.Metadata>
+          <Detail.Metadata.Label
+            title="Priority"
+            text={task.priority ? `P${task.priority}` : "None"}
+          />
+          {due && <Detail.Metadata.Label title="Due" text={due} />}
+          {typeof task.estimate_minutes === "number" && (
+            <Detail.Metadata.Label
+              title="Estimate"
+              text={formatEstimate(task.estimate_minutes)}
+            />
+          )}
+        </Detail.Metadata>
+      }
+      actions={
+        <ActionPanel>
+          <Action
+            title="Complete Task"
+            icon={Icon.CheckCircle}
+            onAction={async () => {
+              if (await onComplete(task)) pop();
+            }}
+          />
+          <Action.Push
+            title="Edit Task"
+            icon={Icon.Pencil}
+            target={<EditTask task={task} />}
+            onPop={onRefresh}
+          />
+          <Action
+            title="Move Task to Trash"
+            style={Action.Style.Destructive}
+            onAction={async () => {
+              if (await onDelete(task)) pop();
+            }}
+          />
+          <Action title="Refresh Task" onAction={onRefresh} />
+        </ActionPanel>
+      }
+    />
+  );
+}
+
 export default function Tasks() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState<Task>();
   async function refresh() {
     setLoading(true);
     try {
@@ -124,17 +199,7 @@ export default function Tasks() {
   useEffect(() => {
     void refresh();
   }, []);
-  if (editing)
-    return (
-      <EditTask
-        task={editing}
-        onSaved={() => {
-          setEditing(undefined);
-          void refresh();
-        }}
-      />
-    );
-  async function complete(t: Task) {
+  async function complete(t: Task): Promise<boolean> {
     try {
       await request(`/tasks/${encodeURIComponent(t.id)}`, {
         method: "PATCH",
@@ -146,12 +211,46 @@ export default function Tasks() {
         title: "Task Completed",
         message: t.title,
       });
+      return true;
     } catch (e) {
       await showToast({
         style: Toast.Style.Failure,
         title: "Could Not Complete Task",
         message: String(e),
       });
+      return false;
+    }
+  }
+  async function deleteTask(t: Task): Promise<boolean> {
+    try {
+      if (
+        !(await confirmAlert({
+          title: "Move Task to Trash?",
+          message: t.title,
+          primaryAction: {
+            title: "Move to Trash",
+            style: Alert.ActionStyle.Destructive,
+          },
+        }))
+      ) {
+        return false;
+      }
+      await request(`/tasks/${encodeURIComponent(t.id)}`, {
+        method: "DELETE",
+      });
+      await showToast({
+        style: Toast.Style.Success,
+        title: "Task Moved to Trash",
+      });
+      await refresh();
+      return true;
+    } catch (e) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Could Not Delete Task",
+        message: String(e),
+      });
+      return false;
     }
   }
   return (
@@ -179,24 +278,28 @@ export default function Tasks() {
             ]}
             actions={
               <ActionPanel>
-                <Action title="Complete Task" onAction={() => complete(t)} />
-                <Action title="Edit Task" onAction={() => setEditing(t)} />
+                <Action.Push
+                  title="Open Task Details"
+                  icon={Icon.Document}
+                  target={
+                    <TaskDetail
+                      task={t}
+                      onComplete={complete}
+                      onDelete={deleteTask}
+                      onRefresh={refresh}
+                    />
+                  }
+                  onPop={() => void refresh()}
+                />
                 <Action
-                  title="Delete Task"
+                  title="Complete Task"
+                  icon={Icon.CheckCircle}
+                  onAction={() => void complete(t)}
+                />
+                <Action
+                  title="Move Task to Trash"
                   style={Action.Style.Destructive}
-                  onAction={async () => {
-                    if (
-                      await confirmAlert({
-                        title: "Move Task to Trash?",
-                        message: t.title,
-                      })
-                    ) {
-                      await request(`/tasks/${encodeURIComponent(t.id)}`, {
-                        method: "DELETE",
-                      });
-                      await refresh();
-                    }
-                  }}
+                  onAction={() => void deleteTask(t)}
                 />
                 <Action title="Refresh Tasks" onAction={refresh} />
               </ActionPanel>

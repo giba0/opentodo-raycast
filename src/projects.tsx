@@ -6,10 +6,12 @@ import {
   Toast,
   confirmAlert,
   showToast,
+  useNavigation,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { request, type Project } from "./api";
-function NewProject({ done }: { done: () => void }) {
+function NewProject() {
+  const { pop } = useNavigation();
   async function save(v: { name: string; description: string; flow: string }) {
     try {
       await request("/projects", {
@@ -21,7 +23,7 @@ function NewProject({ done }: { done: () => void }) {
         }),
       });
       await showToast({ style: Toast.Style.Success, title: "Project Created" });
-      done();
+      pop();
     } catch (e) {
       await showToast({
         style: Toast.Style.Failure,
@@ -51,7 +53,6 @@ function NewProject({ done }: { done: () => void }) {
 export default function Projects() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
   async function refresh() {
     setLoading(true);
     try {
@@ -70,15 +71,6 @@ export default function Projects() {
   useEffect(() => {
     void refresh();
   }, []);
-  if (creating)
-    return (
-      <NewProject
-        done={() => {
-          setCreating(false);
-          void refresh();
-        }}
-      />
-    );
   return (
     <List isLoading={loading} searchBarPlaceholder="Search Projects">
       <List.Section title="Projects">
@@ -133,9 +125,10 @@ export default function Projects() {
           title="Create Project"
           actions={
             <ActionPanel>
-              <Action
+              <Action.Push
                 title="Create Project"
-                onAction={() => setCreating(true)}
+                target={<NewProject />}
+                onPop={() => void refresh()}
               />
             </ActionPanel>
           }

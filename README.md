@@ -6,7 +6,8 @@ Capture and manage tasks in an OpenTodo server from Raycast on macOS and Windows
 
 - Raycast on macOS or Windows
 - Node.js 22.14 or newer and npm 7 or newer for development
-- An OpenTodo server and an API token with write access
+- An OpenTodo server and a regular API token with write access
+- A separate OpenTodo token with Agent scope for Time Tracking
 
 ## Install for local development
 
@@ -15,7 +16,9 @@ npm install
 npm run dev
 ```
 
-Open the extension preferences in Raycast and set the OpenTodo server origin and API token. The settings are shared by all commands. Tokens are entered through Raycast's secure password preference.
+Open the extension preferences in Raycast and set the OpenTodo server origin and regular API token. Enter the separate Agent API Token in its own secure field; Time Tracking uses this token, while the other commands continue using the regular API token.
+
+Create the Agent token in OpenTodo under **Settings → Integrations → API tokens → New token**, and select the **Agent** scope. OpenTodo shows the secret only once. Agent writes also require assistant changes to be enabled by the server owner and for your account.
 
 For a self-hosted server, enter its origin, for example `https://todo.example.com`, without `/api/v1`.
 
@@ -25,15 +28,17 @@ For a self-hosted server, enter its origin, for example `https://todo.example.co
 - **Tasks** — list open tasks; filter the loaded results; complete, edit, or move a task to Trash.
 - **Projects** — search loaded projects; create, archive, or move a project to Trash.
 - **Notes** — list and create Markdown notes, append selected text, or move a note to Trash.
+- **Time Tracking** — find a task, start tracking it, see elapsed time, and stop the active timer. Switching tasks asks before stopping the previous timer.
 
 ## Distribution checks
 
 ```sh
-npm run lint
 npm run build
+npx eslint .
+npx prettier --check .
 ```
 
-The build checks the manifest, compiles all commands, and performs TypeScript validation. Before requesting Store review, install and exercise the distribution build in Raycast on each platform being claimed, including first-run preferences, server errors, task parsing, notes, and destructive actions.
+The build compiles all commands and performs TypeScript validation. `npm run lint` also runs Raycast's online manifest and author checks, so it requires access to `raycast.com`. Before requesting Store review, install and exercise the distribution build in Raycast on each platform being claimed, including first-run preferences, server errors, task parsing, notes, and destructive actions.
 
 ## Publishing
 
