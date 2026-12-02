@@ -41,15 +41,10 @@ export default function TimeTracking() {
   async function refresh() {
     setLoading(true);
     try {
-      const taskResponse = await request<{ tasks: Task[] }>(
-        "/tasks",
-        {},
-        "agent",
-      );
+      const taskResponse = await request<{ tasks: Task[] }>("/tasks", {});
       const timerResponse = await request<RunningEntryResponse>(
         "/time-entries/running",
         {},
-        "agent",
       );
       setTasks(
         taskResponse.tasks.filter(
@@ -98,17 +93,13 @@ export default function TimeTracking() {
       return;
     }
     try {
-      await request<TimeEntry>(
-        "/time-entries",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            taskId: task.id,
-            ...(entry && { stopRunning: true }),
-          }),
-        },
-        "agent",
-      );
+      await request<TimeEntry>("/time-entries", {
+        method: "POST",
+        body: JSON.stringify({
+          taskId: task.id,
+          ...(entry && { stopRunning: true }),
+        }),
+      });
       await showToast({
         style: Toast.Style.Success,
         title: "Time Tracking Started",
@@ -126,11 +117,7 @@ export default function TimeTracking() {
 
   async function stop() {
     try {
-      await request<TimeEntry>(
-        "/time-entries/stop",
-        { method: "POST" },
-        "agent",
-      );
+      await request<TimeEntry>("/time-entries/stop", { method: "POST" });
       await showToast({
         style: Toast.Style.Success,
         title: "Time Tracking Stopped",

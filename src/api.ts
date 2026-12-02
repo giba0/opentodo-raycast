@@ -3,9 +3,7 @@ import { getPreferenceValues } from "@raycast/api";
 export type Preferences = {
   serverUrl: string;
   apiToken: string;
-  agentApiToken?: string;
 };
-export type TokenKind = "user" | "agent";
 export type Task = {
   id: string;
   title: string;
@@ -26,17 +24,15 @@ export type Project = {
   deleted_at?: string | null;
 };
 
-export function preferences(tokenKind: TokenKind = "user"): {
+export function preferences(): {
   serverUrl: string;
   apiToken: string;
 } {
   const value = getPreferenceValues<Preferences>();
-  const apiToken = tokenKind === "agent" ? value.agentApiToken : value.apiToken;
+  const apiToken = value.apiToken;
   if (!value.serverUrl || !apiToken)
     throw new Error(
-      tokenKind === "agent"
-        ? "Set a separate OpenTodo Agent API Token in the extension preferences."
-        : "Set your OpenTodo server URL and API token in the extension preferences.",
+      "Set your OpenTodo server URL and API token in the extension preferences.",
     );
   return { serverUrl: value.serverUrl.replace(/\/+$/, ""), apiToken };
 }
@@ -44,9 +40,8 @@ export function preferences(tokenKind: TokenKind = "user"): {
 export async function request<T>(
   path: string,
   init: RequestInit = {},
-  tokenKind: TokenKind = "user",
 ): Promise<T> {
-  const { serverUrl, apiToken } = preferences(tokenKind);
+  const { serverUrl, apiToken } = preferences();
   const response = await fetch(`${serverUrl}/api/v1${path}`, {
     ...init,
     headers: {
@@ -65,9 +60,6 @@ export async function request<T>(
       if (response.status === 401) {
         message +=
           ". Check the API token passed to this command in Raycast preferences.";
-      } else if (response.status === 403 && tokenKind === "agent") {
-        message +=
-          ". OpenTodo must allow assistant writes for both the server owner and your account.";
       }
     } catch {
       /* use status */

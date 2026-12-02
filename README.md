@@ -7,7 +7,6 @@ Capture and manage tasks in an OpenTodo server from Raycast on macOS and Windows
 - Raycast on macOS or Windows
 - Node.js 22.14 or newer and npm 7 or newer for development
 - An OpenTodo server and a regular API token with write access
-- A separate OpenTodo token with Agent scope for Time Tracking
 
 ## Install for local development
 
@@ -16,9 +15,7 @@ npm install
 npm run dev
 ```
 
-Open the extension preferences in Raycast and set the OpenTodo server origin and regular API token. Enter the separate Agent API Token in its own secure field; Time Tracking uses this token, while the other commands continue using the regular API token.
-
-Create the Agent token in OpenTodo under **Settings → Integrations → API tokens → New token**, and select the **Agent** scope. OpenTodo shows the secret only once. Agent writes also require assistant changes to be enabled by the server owner and for your account.
+Open the extension preferences in Raycast and set the OpenTodo server origin and API token. All commands use this same token, stored securely by Raycast.
 
 For a self-hosted server, enter its origin, for example `https://todo.example.com`, without `/api/v1`.
 

@@ -75,13 +75,6 @@
       "description": "OpenTodo API token (stored securely by Raycast)",
       "type": "password",
       "required": true
-    },
-    {
-      "name": "agentApiToken",
-      "title": "Agent API Token",
-      "description": "A separate token with Agent scope for Time Tracking; do not reuse the regular API Token. OpenTodo assistant writes must be enabled.",
-      "type": "password",
-      "required": false
     }
   ],
   "categories": [
